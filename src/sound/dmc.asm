@@ -52,19 +52,36 @@
     rts
     @@is_command:
     ; only supported commands are "set speed" and "end row"
+    cmp     #$D0
+    bcc     @@is_compact_set_speed_command
+    cmp     #$F2
+    beq     @@is_extended_set_speed_command
     cmp     #$F3
-    beq     @@set_speed
-    cmp     #$F4
-    beq     @@end_row
+    beq     @@is_end_row_command
     ; uh-oh, don't know how to handle this command
     clc
     rts
-    @@set_speed:
-    jsr     fetch_pattern_byte
+
+    @@is_compact_set_speed_command:
+    and     #$0F ; new speed - 1 in lower 4 bits
+.ifndef NO_SPEED_ADJUSTMENT
+    adc     #1
+.endif
     jsr     set_all_tracks_speed
     sec
     rts
-    @@end_row:
+
+    @@is_extended_set_speed_command:
+    jsr     fetch_pattern_byte
+.ifndef NO_SPEED_ADJUSTMENT
+    clc
+    adc     #1
+.endif
+    jsr     set_all_tracks_speed
+    sec
+    rts
+
+    @@is_end_row_command:
     clc
     rts
 .endp

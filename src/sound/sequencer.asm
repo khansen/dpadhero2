@@ -333,10 +333,14 @@ pattern_row_callback .ptr
 .endp
 
 .proc process_pattern_byte
+.ifdef NO_DMC
+    jmp process_tonal_pattern_byte
+.else
     cpx #4*sizeof track_state
     beq +
     jmp process_tonal_pattern_byte
   + jmp process_dmc_pattern_byte
+.endif
 .endp
 
 ; Loads the sequencer tracks/order tables/pattern table.
@@ -355,6 +359,10 @@ pattern_row_callback .ptr
     cmp #$FF
     beq +
     lda [order],y
+.ifndef NO_SPEED_ADJUSTMENT
+    clc
+    adc #1
+.endif
     iny
     sta tracks.speed,x
     sta tracks.tick,x
@@ -411,7 +419,6 @@ pattern_row_callback .ptr
 .endp
 
 ; Sets speed of all tracks.
-; Only works if the speed command is used on channel 4 (DMC)!
 ; A = new speed
 .proc set_all_tracks_speed
     sta tracks[0].speed
@@ -419,13 +426,6 @@ pattern_row_callback .ptr
     sta tracks[2].speed
     sta tracks[3].speed
     sta tracks[4].speed
-    ;
-    sec
-    sbc #1
-    sta tracks[0].tick
-    sta tracks[1].tick
-    sta tracks[2].tick
-    sta tracks[3].tick
     rts
 .endp
 

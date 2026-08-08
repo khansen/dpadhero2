@@ -28,12 +28,14 @@
 .dataseg
 
 global_transpose .db
+play_note_callback .ptr
 
 .public global_transpose
 
 .codeseg
 
 .public process_tonal_pattern_byte
+.public set_play_note_callback
 
 .extrn mixer:mixer_state
 .extrn table_call:proc
@@ -48,16 +50,20 @@ global_transpose .db
 ; Processes one byte received on channel.
 ; Params:   A = byte
 ;           X = offset of channel data
+; Returns: CF = 0 if stop processing pattern data
 
 .proc process_tonal_pattern_byte
-    ora     #0
-    bpl     is_note           ; if bit 7 clear, it's a note #
-
-    cmp     #$E0              ; is it a command?
-    bcc     is_append
+    cmp     #$B0
+    bcc     is_note
+    cmp     #$C0
+    bcc     is_set_instrument_command
+    cmp     #$D0
+    bcc     is_set_speed_command
+    cmp     #$E0
+    bcc     is_set_volume_command
     cmp     #$F0
     and     #$0F
-    bcs     is_command
+    bcs     is_other_command
     ; set effect + param
     sta     mixer.tonals.effect.kind,x
     beq     +
@@ -70,16 +76,39 @@ global_transpose .db
   + sec
     rts
 
-    is_command:
+    is_set_instrument_command:
+    and     #$0F ; instrument in lower 4 bits
+    jsr     set_instrument
+    sec
+    rts
+
+    is_set_speed_command:
+    and     #$0F ; new speed - 1 in lower 4 bits
+.ifndef NO_SPEED_ADJUSTMENT
+    adc     #1
+.endif
+    jsr     set_speed
+    sec
+    rts
+
+    is_set_volume_command:
+    and     #$0F
+    asl : asl : asl : asl
+    ora     #1 ; indicates that volume was explicitly set
+    sta     mixer.envelopes.master,x
+    sec
+    rts
+
+    is_other_command:
+    cmp     #$04
+    bcs     unknown_command
     jsr     go_command
     sec
     rts
 
-    is_append:
-    adc     tracks.pattern.transpose,x
-    adc     global_transpose
-    and     #$7F                    ; note # in lower 7 bits
-    bpl     set_note             ; skip the volume & vibrato retrig
+    unknown_command:
+    clc
+    rts
 
     is_note:
     clc
@@ -102,7 +131,6 @@ global_transpose .db
     sta     mixer.tonals.effect.vibrato.counter,x          ; reset vibrato delay
     pla
 
-    set_note:
     ldy     mixer.tonals.effect.kind,x
     cpy     #PORTAMENTO_EFFECT  ; if slide parameter present...
     beq     init_slide          ; ... slide from old to new note
@@ -117,13 +145,21 @@ global_transpose .db
 ; ### consider making a plain effect
     lda     mixer.tonals.square.duty_ctrl,x
     pha
-    and     #$C0
+    and     #$C0 ; initial duty cycle
     sta     mixer.tonals.square.duty,x
     pla
-    and     #$0F
+    and     #$0F ; initial counter
     sta     mixer.tonals.square.counter,x
 ;
-    clc
+    lda     play_note_callback.lo
+    ora     play_note_callback.hi
+    beq     +
+    txa
+    pha
+    jsr call_play_note_callback
+    pla
+    tax
+  + clc
     rts
 
     init_slide:
@@ -141,21 +177,32 @@ global_transpose .db
     rts
 .endp
 
+.proc set_play_note_callback
+    sta play_note_callback.lo
+    sty play_note_callback.hi
+    rts
+.endp
+
+.proc call_play_note_callback
+    jmp [play_note_callback]
+.endp
+
 ; Processes a channel command.
 
 .proc go_command
     jsr     table_call
-TC_SLOT set_instr
-TC_SLOT release
-TC_SLOT set_mastervol
-TC_SLOT set_speed
-TC_SLOT end_row
+TC_SLOT set_instr_command
+TC_SLOT release_command
+TC_SLOT set_speed_command
+TC_SLOT end_row_command
 .endp
 
 ; Sets instrument.
 
-.proc set_instr
+set_instr_command:
     jsr     fetch_pattern_byte
+; fall-through
+.proc set_instrument
     sta     mixer.tonals.instrument,x
     asl
     asl
@@ -183,23 +230,22 @@ TC_SLOT end_row
 
 ; Disables volume envelope looping.
 
-.proc release
+.proc release_command
     lda     #1
     sta     mixer.envelopes.hold,x
     rts
 .endp
 
-; Sets the envelope master volume.
+; Sets the speed.
 
-.proc set_mastervol
+set_speed_command:
     jsr     fetch_pattern_byte
-    ora     #1 ; indicates that volume was explicitly set
-    sta     mixer.envelopes.master,x
-    rts
-.endp
-
+.ifndef NO_SPEED_ADJUSTMENT
+    clc
+    adc #1
+.endif
+; fall-through
 .proc set_speed
-    jsr     fetch_pattern_byte
 ; ### this is buggy
 .if 0
     jsr     set_track_speed
@@ -210,7 +256,7 @@ TC_SLOT end_row
 .endp
 
 ; this command is used when there is no note for the row, only commands
-.proc end_row
+.proc end_row_command
     lda     mixer.envelopes.master,x
     and     #$FE
     sta     mixer.envelopes.master,x

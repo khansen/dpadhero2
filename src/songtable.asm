@@ -19,7 +19,7 @@
 
 .public song_table
 
-.extrn MUTE_song:label
+.extrn mutesong_song:label
 .extrn titletheme_song:label
 .extrn ocean_song:label
 .extrn count_song:label
@@ -39,14 +39,14 @@
 .extrn smooth_song:label
 
 song_table:
-.dw MUTE_song
+.dw mutesong_song
 .dw titletheme_song
 .dw ocean_song
 .dw count_song
 .dw ripepray_song
 .dw break_song
 .dw misery_song
-.dw MUTE_song ; gameovertheme_song
+.dw mutesong_song ; gameovertheme_song
 .dw levva_song
 .dw burn_song
 .dw piecewintheme_song

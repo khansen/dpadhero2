@@ -1,4 +1,5 @@
 SONG_OBJS = \
+    $(BUILD_DIR)/mutesong.o \
     $(BUILD_DIR)/endtheme.o \
     $(BUILD_DIR)/elevatortheme.o \
     $(BUILD_DIR)/starstheme.o \
