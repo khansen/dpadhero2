@@ -45,11 +45,11 @@
 
 target_data_table:
 ; Bank, song, song start delay, data pointers
-.db 0, 2, 31, 20, 15, 12, 10, 8, 7, 6 : .dw oceantargets_easy, oceantargets_normal, oceantargets_hard
-.db 5, 9, 25, 17, 13, 10, 8, 7, 6, 5 : .dw burntargets_easy, burntargets_normal, burntargets_hard
+.db 0, 2, 31, 21, 15, 12, 10, 8, 7, 6 : .dw oceantargets_easy, oceantargets_normal, oceantargets_hard
+.db 5, 9, 26, 17, 13, 10, 8, 7, 6, 5 : .dw burntargets_easy, burntargets_normal, burntargets_hard
 .db 2, 4, 22, 15, 11, 9, 7, 6, 5, 4 : .dw ripetargets_easy, ripetargets_normal, ripetargets_hard
 .db 3, 5, 22, 15, 11, 9, 7, 6, 5, 4 : .dw breaktargets_easy, breaktargets_normal, breaktargets_hard
-.db 1, 3, 25, 17, 13, 10, 8, 7, 6, 5 : .dw counttargets_easy, counttargets_normal, counttargets_hard
-.db 4, 8, 25, 17, 13, 10, 8, 7, 6, 5 : .dw levvatargets_easy, levvatargets_normal, levvatargets_hard
+.db 1, 3, 26, 17, 13, 10, 8, 7, 6, 5 : .dw counttargets_easy, counttargets_normal, counttargets_hard
+.db 4, 8, 26, 17, 13, 10, 8, 7, 6, 5 : .dw levvatargets_easy, levvatargets_normal, levvatargets_hard
 
 .end
