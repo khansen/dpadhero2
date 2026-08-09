@@ -342,12 +342,27 @@ target_data_timer_table:
     rts
 .endp
 
+.proc init_begin_song_final_wait
+    ; Leave one full target-data row between the last pre-roll row and music.
+    jsr init_begin_song_timer_lo
+    dec begin_song_timer+1
+    rts
+.endp
+
 .proc maybe_begin_song
     lda begin_song_timer+0
-    ora begin_song_timer+1
-    bne +
+    bne @@pre_roll
+    lda begin_song_timer+1
+    bne @@wait_to_unpause
     rts
-  + jsr maybe_seek_to_target_pattern
+
+    @@wait_to_unpause:
+    dec begin_song_timer+1
+    beq @@unpause_song
+    rts
+
+    @@pre_roll:
+    jsr maybe_seek_to_target_pattern
     dec begin_song_timer+1
     beq +
     rts
@@ -359,11 +374,17 @@ target_data_timer_table:
     jsr pause_music
   + jsr on_pattern_row_change
     dec begin_song_timer+0
-    beq +
+    beq @@start_final_wait
     jmp init_begin_song_timer_lo
-  + jsr unpause_music
+    @@start_final_wait:
+    jsr init_begin_song_final_wait
+    lda begin_song_timer+1
+    bne +
+    @@unpause_song:
+    jsr unpause_music
     ldcay on_pattern_row_change
     jmp set_pattern_row_callback
+  + rts
 .endp
 
 game_palette:
