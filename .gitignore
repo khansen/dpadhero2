@@ -1,0 +1,5 @@
+.DS_Store
+src/build/
+tools/xm2btn/*.o
+tools/xm2btn/xm2btn
+tools/xm2btn/xm2btn.exe
