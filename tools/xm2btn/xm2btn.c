@@ -255,33 +255,35 @@ static void init_marker(struct marker_info *m, int data_offset, int order_pos, i
   Converts the given \a xm to D-Pad hero button data; writes the 6502
   assembly language representation of the song to \a out.
 */
-void convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options, FILE *out)
+int convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options, FILE *out)
 {
     int difficulty;
     static const int channel_base = 5; /* Our data begins in channel 5 */
     static const char *difficulty_strings[3] = { "easy", "normal", "hard" };
     for (difficulty = 0; difficulty < 3; ++difficulty) {
         int pass;
-        int pos;
+        int pos = 0;
         int marker_count = 0;
         struct marker_info markers[64];
-        enum MarkState mark_state = NoMark;
         /* The 1st pass counts the number of items */
         /* The 2nd pass outputs the data */
         for (pass = 0; pass < 2; ++pass) {
             int order_pos;
+            enum MarkState mark_state = NoMark;
             int aux_delay = 0;
             struct output_stream stream;
             output_stream_init(&stream, (pass == 1) ? out : 0);
             /* 1st marker is always beginning of song */
-            init_marker(&markers[marker_count++], 0, 0, 0);
+            if (pass == 0)
+                init_marker(&markers[marker_count++], 0, 0, 0);
             if (pass == 1) {
                 /* Output the header */
                 int items_per_chunk;
                 static const int chunk_count = 40; /* Total number of progress chunks (UI-dependent) */
                 int length = pos;
                 items_per_chunk = length / chunk_count;
-                assert(items_per_chunk < 256);
+                if (items_per_chunk >= 256)
+                    return 1;
                 fprintf(out, "%s%s:\n", options->label_prefix, difficulty_strings[difficulty]);
                 fprintf(out, ".db $%.2X,$%.2X\n", xm->header.default_tempo + 1, items_per_chunk);
                 fprintf(out, ".dw %s%s_data\n", options->label_prefix, difficulty_strings[difficulty]);
@@ -316,12 +318,16 @@ void convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options
                             if (mark_state != Marking) {
                                 fprintf(stderr, "bad marker at order %.2X, row %.2X, difficulty %d\n",
                                     order_pos, row, difficulty);
+                                return 1;
                             }
-                            assert(mark_state == Marking);
                             mark_state = EndMark;
                         }
                     }
                     slot_to_targets(slot, target_types);
+                    for (int i = 0; i < 5; ++i) {
+                        if (target_types[i] > 7)
+                            return 1;
+                    }
                     lanes = targets_to_lanes_specifier(target_types);
                     if (lanes) {
                         if (aux_delay != 0) {
@@ -332,6 +338,8 @@ void convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options
                         if (delay != 0) {
                             if (first) {
                                 if (mark_state == BeginMark) {
+                                    if (pass == 0 && marker_count >= 64)
+                                        return 1;
                                     if (pass == 0)
                                         init_marker(&markers[marker_count++], stream.bit_index, order_pos, /*row=*/0);
                                     mark_state = Marking;
@@ -345,6 +353,8 @@ void convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options
                             output_delay(&stream, delay, &pos);
                         }
                         if (mark_state == BeginMark) {
+                            if (pass == 0 && marker_count >= 64)
+                                return 1;
                             if (pass == 0)
                                 init_marker(&markers[marker_count++], stream.bit_index, order_pos, row);
                             mark_state = Marking;
@@ -394,4 +404,5 @@ void convert_xm_to_btn(const struct xm *xm, const struct xm2btn_options *options
                 fprintf(out, "\n");
         }
     }
+    return 0;
 }
