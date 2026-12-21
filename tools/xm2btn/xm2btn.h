@@ -24,6 +24,6 @@ struct xm2btn_options {
     int *target_counts;
 };
 
-void convert_xm_to_btn(const struct xm *, const struct xm2btn_options *, FILE *);
+int convert_xm_to_btn(const struct xm *, const struct xm2btn_options *, FILE *);
 
 #endif
